@@ -180,6 +180,17 @@ async function bootstrap() {
 bootstrap();
 ```
 
+### Decorator stacking order
+
+NestJS method decorators execute bottom-up. When stacking `@Traceable` with a route decorator,
+put `@Traceable` **above** the route decorator so the span wraps the full handler invocation:
+
+```typescript
+@Traceable({ spanName: 'http.get-user' })  // applied second — outermost wrapper
+@Get(':id')                                 // applied first — registers the route
+async getUser(@Param('id') id: string) { ... }
+```
+
 ### Reference code
 
 See [`examples/nestjs/`](examples/nestjs/) for:

@@ -23,7 +23,8 @@ class InventoryService {
     const span = trace.getSpan(context.active());
     span?.setAttribute('inventory.item_id', itemId);
     await new Promise(r => setTimeout(r, 10));
-    const stock = 42;
+    // Return 0 for the reserved "out-of-stock" item ID used in the error demo.
+    const stock = itemId === 'item-out-of-stock' ? 0 : 42;
     span?.setAttribute('inventory.stock', stock);
     return stock;
   }
@@ -65,6 +66,13 @@ class OrderService {
   console.log('\n=== Placing a successful order ===\n');
   const txnId = await orderService.placeOrder('item-42', 99.99);
   console.log(`\nOrder placed, txn: ${txnId}`);
+
+  console.log('\n=== Placing a failed order (out of stock) ===\n');
+  try {
+    await orderService.placeOrder('item-out-of-stock', 9.99);
+  } catch (err) {
+    console.log(`\nOrder failed as expected: ${(err as Error).message}`);
+  }
 
   await provider.forceFlush();
   await provider.shutdown();

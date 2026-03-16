@@ -1,7 +1,7 @@
 // ABOUTME: Method decorator that automatically wraps execution in an OpenTelemetry span.
 // ABOUTME: Handles span lifecycle, status, exception recording, and context propagation.
 
-import { context, SpanStatusCode, trace, Tracer } from '@opentelemetry/api';
+import { context, SpanStatusCode, trace } from '@opentelemetry/api';
 import 'reflect-metadata';
 
 export interface TraceableOptions {
@@ -38,9 +38,8 @@ export function Traceable(options: TraceableOptions = {}) {
     const spanName = options.spanName ?? methodName;
 
     descriptor.value = function (this: unknown, ...args: unknown[]): unknown {
-      const tracer: Tracer = trace.getTracer(tracerName);
+      const tracer = trace.getTracer(tracerName);
       const activeContext = context.active();
-      const parentSpan = trace.getSpan(activeContext);
       const span = tracer.startSpan(
         spanName,
         {
@@ -49,12 +48,8 @@ export function Traceable(options: TraceableOptions = {}) {
             'code.namespace': className,
           },
         },
-        parentSpan
-          ? trace.setSpan(context.active(), parentSpan)
-          : activeContext,
+        activeContext,
       );
-
-      let isAsync = false;
 
       const execInSpanContext = () => {
         try {
@@ -62,15 +57,13 @@ export function Traceable(options: TraceableOptions = {}) {
           const result = (originalMethod as (...a: unknown[]) => unknown).apply(this, args);
 
           if (result instanceof Promise) {
-            isAsync = true;
-
             return result
               .then((value) => {
                 span.setStatus({ code: SpanStatusCode.OK });
                 return value;
               })
               .catch((error: Error) => {
-                console.error(`[${tracerName} -> ${spanName}]`, error.message, error);
+                console.error(`[${tracerName} -> ${spanName}]`, error);
                 span.recordException(error);
                 span.setStatus({ code: SpanStatusCode.ERROR });
                 throw error;
@@ -81,16 +74,14 @@ export function Traceable(options: TraceableOptions = {}) {
           }
 
           span.setStatus({ code: SpanStatusCode.OK });
+          span.end();
           return result;
         } catch (error) {
-          console.error(`[${tracerName} -> ${spanName}]`, (error as Error).message, error);
+          console.error(`[${tracerName} -> ${spanName}]`, error);
           span.recordException(error as Error);
           span.setStatus({ code: SpanStatusCode.ERROR });
+          span.end();
           throw error;
-        } finally {
-          if (!isAsync) {
-            span.end();
-          }
         }
       };
 

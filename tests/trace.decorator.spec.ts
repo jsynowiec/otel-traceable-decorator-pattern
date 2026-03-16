@@ -220,7 +220,7 @@ describe('trace.decorator', () => {
     });
 
     describe('parent span context', () => {
-      it('creates child span when parent span exists', () => {
+      it('passes active context to startSpan so the SDK can resolve the parent', () => {
         vi.clearAllMocks();
 
         const activeContext = {
@@ -229,7 +229,6 @@ describe('trace.decorator', () => {
           deleteValue: vi.fn(),
           hasParent: true,
         };
-        vi.mocked(trace.getSpan).mockReturnValue(mockParentSpan);
         vi.mocked(context.active).mockReturnValue(activeContext);
 
         class TestClass {
@@ -241,8 +240,11 @@ describe('trace.decorator', () => {
 
         new TestClass().testMethod();
 
-        expect(trace.getSpan).toHaveBeenCalledWith(activeContext);
-        expect(trace.setSpan).toHaveBeenCalledWith(expect.anything(), mockParentSpan);
+        // The decorator passes activeContext directly to startSpan — the OTel SDK resolves
+        // the parent span from the context rather than the decorator doing it manually.
+        expect(context.active).toHaveBeenCalled();
+        const startSpanCall = vi.mocked(mockTracer.startSpan).mock.calls.slice(-1)[0];
+        expect(startSpanCall[2]).toBe(activeContext);
       });
     });
 
