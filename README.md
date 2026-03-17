@@ -1,16 +1,17 @@
 # @Traceable — OpenTelemetry Decorator Pattern
 
-A minimal TypeScript example of the `@Traceable` method decorator pattern for OpenTelemetry.
-Wraps any class method in a span with zero boilerplate in the business logic.
+**What it is:** A TypeScript method decorator that automatically instruments class methods with
+OpenTelemetry spans — no manual span lifecycle code in your business logic.
 
----
+**What problem it solves:** Adding distributed tracing to a service normally means wrapping every
+method in boilerplate: get a tracer, start a span, set up context propagation, handle errors, end
+the span. That's ~10 lines per method that all look the same and obscure the actual logic. The
+`@Traceable` decorator centralises all of it in one place.
 
-## Overview
-
-The `@Traceable` decorator replaces a method at decoration time with a wrapper that manages the full
-OpenTelemetry span lifecycle: start, context propagation, status, exception recording, and end.
-Nested `@Traceable` calls compose automatically into a parent-child span hierarchy — no manual
-`context.with()` or `tracer.startSpan()` plumbing needed in application code.
+**When to use it:** In Node.js/TypeScript backends where you want per-method trace spans without
+polluting service code with OTel plumbing. It works especially well in layered architectures
+(controller → service → repository) where you want automatic parent-child span relationships
+across layers with no manual wiring between them.
 
 ---
 
