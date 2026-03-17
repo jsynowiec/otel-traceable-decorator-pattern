@@ -62,9 +62,10 @@ export function Traceable(options: TraceableOptions = {}) {
                 span.setStatus({ code: SpanStatusCode.OK });
                 return value;
               })
-              .catch((error: Error) => {
+              .catch((error: unknown) => {
+                // Logs to console alongside telemetry; swap for your app logger if needed.
                 console.error(`[${tracerName} -> ${spanName}]`, error);
-                span.recordException(error);
+                span.recordException(error instanceof Error ? error : String(error));
                 span.setStatus({ code: SpanStatusCode.ERROR });
                 throw error;
               })
@@ -77,8 +78,9 @@ export function Traceable(options: TraceableOptions = {}) {
           span.end();
           return result;
         } catch (error) {
+          // Logs to console alongside telemetry; swap for your app logger if needed.
           console.error(`[${tracerName} -> ${spanName}]`, error);
-          span.recordException(error as Error);
+          span.recordException(error instanceof Error ? error : String(error));
           span.setStatus({ code: SpanStatusCode.ERROR });
           span.end();
           throw error;
@@ -86,7 +88,7 @@ export function Traceable(options: TraceableOptions = {}) {
       };
 
       return context.with(
-        trace.setSpan(context.active(), span),
+        trace.setSpan(activeContext, span),
         execInSpanContext,
       );
     };

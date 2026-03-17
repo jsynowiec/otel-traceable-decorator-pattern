@@ -1,7 +1,8 @@
 // ABOUTME: Tests for the @Traceable OpenTelemetry method decorator.
 // ABOUTME: Mocks @opentelemetry/api to verify span lifecycle without a real OTel backend.
 
-import { context, Span, SpanStatusCode, trace } from '@opentelemetry/api';
+import { context, SpanStatusCode, trace } from '@opentelemetry/api';
+import type { Span } from '@opentelemetry/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Traceable } from '../src/trace.decorator';
 
@@ -42,12 +43,8 @@ vi.mock('@opentelemetry/api', () => {
   let currentContext: Record<string, unknown> = {};
   let currentSpan: Span | null = null;
 
-  const mockStartSpan = vi.fn((spanName: string, options: { attributes?: Record<string, unknown> }) => {
-    if (
-      spanName === 'innerMethod' ||
-      spanName === 'custom-inner-async' ||
-      options?.attributes?.['code.function'] === 'nestedMethod'
-    ) {
+  const mockStartSpan = vi.fn((spanName: string) => {
+    if (spanName === 'innerMethod' || spanName === 'custom-inner-async') {
       return mockChildSpan;
     }
     return mockParentSpan;
@@ -145,6 +142,28 @@ describe('trace.decorator', () => {
       expect(lastCall[0]).toBe('custom-span-name');
     });
 
+    it('returns the value from synchronous methods', () => {
+      class TestClass {
+        @Traceable()
+        testMethod() {
+          return 'sync-return-value';
+        }
+      }
+
+      expect(new TestClass().testMethod()).toBe('sync-return-value');
+    });
+
+    it('returns the value from async methods', async () => {
+      class TestClass {
+        @Traceable()
+        async testMethod() {
+          return 'async-return-value';
+        }
+      }
+
+      expect(await new TestClass().testMethod()).toBe('async-return-value');
+    });
+
     it('sets span status to OK for successful synchronous methods', () => {
       class TestClass {
         @Traceable()
@@ -229,7 +248,7 @@ describe('trace.decorator', () => {
           deleteValue: vi.fn(),
           hasParent: true,
         };
-        vi.mocked(context.active).mockReturnValue(activeContext);
+        vi.mocked(context.active).mockReturnValueOnce(activeContext);
 
         class TestClass {
           @Traceable()
@@ -270,6 +289,9 @@ describe('trace.decorator', () => {
         const calls = vi.mocked(mockTracer.startSpan).mock.calls;
         expect(calls[0][0]).toBe('outerMethod');
         expect(calls[1][0]).toBe('innerMethod');
+        // Inner span is started with the context set by the outer context.with — confirming
+        // the outer span is the active parent when the inner span is created.
+        expect(calls[1][2]).toHaveProperty('hasSpan', true);
         expect(mockParentSpan.end).toHaveBeenCalled();
         expect(mockChildSpan.end).toHaveBeenCalled();
       });
@@ -294,6 +316,10 @@ describe('trace.decorator', () => {
         await new AsyncNestedClass().outerAsyncMethod();
 
         expect(mockTracer.startSpan).toHaveBeenCalledTimes(2);
+        // The synchronous mock cannot verify async context propagation — AsyncLocalStorage
+        // context carriers are restored in the finally block before async continuations run.
+        // The real SDK's AsyncLocalStorageContextManager propagates context correctly across
+        // await boundaries; this is exercised by the standalone demo rather than unit tests.
         expect(vi.mocked(context.with).mock.calls.length).toBeGreaterThan(0);
         expect(mockParentSpan.end).toHaveBeenCalled();
         expect(mockChildSpan.end).toHaveBeenCalled();

@@ -151,10 +151,14 @@ failure paths, ERROR status, exception recording, parent-span context, and neste
   easy to overlook during code review
 - **Cannot be conditionally skipped** — the decorator is applied at class definition time; there is
   no built-in way to opt out at runtime without removing it
-- **Class instance methods only** — standalone functions and arrow function properties are not
-  supported; the decorator protocol requires a method `PropertyDescriptor`
+- **Class instance methods only** — standalone functions, arrow function properties, and static
+  methods are not supported. Static methods silently produce a tracer named `'Function'`; pass
+  `tracerName` explicitly to work around it: `@Traceable({ tracerName: 'MyClass' })`
 - **Context propagation debugging** — diagnosing async context leaks or span-parenting issues
   requires understanding OTel's `AsyncLocalStorage`-based context manager internals
+- **Unconditional error logging** — every exception is written to `console.error`, including
+  expected business errors. Replace the `console.error` calls in the decorator with your
+  application logger if this produces unwanted output
 
 ---
 
@@ -193,6 +197,9 @@ async getUser(@Param('id') id: string) { ... }
 ```
 
 ### Reference code
+
+> **Note:** The NestJS examples are illustrative reference code. They are not compiled by
+> `tsconfig.json` because `@nestjs/common` and related packages are not installed in this repo.
 
 See [`examples/nestjs/`](examples/nestjs/) for:
 
