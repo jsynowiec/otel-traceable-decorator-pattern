@@ -7,7 +7,7 @@
     "build": "tsc",
     "test": "vitest run",
     "test:watch": "vitest",
-    "example": "ts-node -r reflect-metadata src/standalone-example.ts"
+    "example": "ts-node -r reflect-metadata src/order-fulfillment-demo.ts"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.9.0",
@@ -20,5 +20,8 @@
     "ts-node": "^10.9.2",
     "typescript": "^5.8.2",
     "vitest": "^3.1.1"
+  },
+  "volta": {
+    "node": "22.22.1"
   }
 }
